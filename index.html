@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استمارة اشتراك جديدة (خطوة بخطوة)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/signature_pad/1.5.3/signature_pad.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap');
+        body { font-family: 'Cairo', sans-serif; }
+        
+        /* تصميمات مأخوذة من الملفات الأصلية */
+        .subscription-card:hover { transform: translateY(-2px); transition: all 0.3s ease; }
+        .price-option { transition: all 0.2s ease; }
+        .price-option:hover { background-color: #f0f9ff; }
+        .day-checkbox { transition: all 0.2s ease; }
+        .day-checkbox:hover { background-color: #f3f4f6; }
+        .subscription-image { cursor: pointer; transition: transform 0.2s ease; }
+        .subscription-image:hover { transform: scale(1.05); }
+
+        /* تصميم منطقة التوقيع */
+        .signature-pad {
+            border: 2px dashed #d1d5db;
+            border-radius: 8px;
+            cursor: crosshair;
+            background: #ffffff;
+            touch-action: none;
+            display: block;
+            width: 100%;
+            height: 200px;
+            max-width: 100%;
+        }
+
+        .signature-pad.signed {
+            border-color: #10b981;
+            background: #f0fdf4;
+        }
+
+        /* تصميم الأزرار العائمة */
+        #stepper-controls {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 1rem;
+            background: white;
+            border-top: 1px solid #e5e7eb;
+            box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1), 0 -2px 4px -2px rgba(0, 0, 0, 0.06);
+            z-index: 50;
+        }
+        
+        /* شاشة التحميل ونافذة الصورة */
+        #loadingOverlay, .modal { display: none; }
+        .modal.show { 
+            display: flex !important; 
+            align-items: center;
+            justify-content: center;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75);
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+
+        /* *** التعديل الجديد: جعل زر الإغلاق أحمر وواضح *** */
+        #imageModal .close-button {
+            background-color: #ef4444; /* bg-red-500 */
+            color: white;
+            opacity: 0.9;
+            transition: all 0.2s ease;
+        }
+        #imageModal .close-button:hover {
+            background-color: #dc2626; /* bg-red-600 */
+            opacity: 1;
+            transform: scale(1.1);
+        }
+        /* ********************************************** */
+        
+        /* لإضافة مسافة تحت المحتوى بسبب الشريط العائم */
+        body { padding-bottom: 90px; }
+        
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen" dir="rtl">
+    <div id="loadingOverlay" class="fixed inset-0 bg-white bg-opacity-90 z-[1001] flex items-center justify-center flex-col">
+        <div class="bg-white rounded-xl shadow-lg p-6 flex flex-col items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-4 border-blue-500 border-t-transparent mb-4"></div>
+            <p class="text-gray-700 font-semibold text-lg">جاري تجهيز رسالة الاشتراك...</p>
+        </div>
+    </div>
+    
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-4xl mx-auto">
+            <div class="text-center mb-8">
+                <h1 class="text-4xl font-bold text-gray-800 mb-4">📝 استمارة الاشتراك الذاتية</h1>
+                <p class="text-gray-600 text-lg" id="stepTitle">الخطوة 1 من 4: اختيار الاشتراك</p>
+            </div>
+
+            <form id="customerSubscriptionForm" class="p-0 space-y-6">
+                
+                <div id="step-1" class="step bg-white rounded-2xl shadow-xl p-6">
+                    <h3 class="text-xl font-semibold text-purple-800 mb-4">📋 نوع الاشتراك *</h3>
+                    <div class="grid grid-cols-1 gap-4 max-h-96 overflow-y-auto">
+                        <div id="subscriptionTypes"></div>
+                    </div>
+                    
+                    <div id="helpNotes" class="mt-4 p-4 bg-yellow-50 rounded-lg hidden">
+                        <h4 class="font-semibold text-yellow-800 mb-2">ملاحظة هامة:</h4>
+                        <p class="text-sm text-yellow-700">سيتم توجيهك مباشرة لصفحة الواتساب لمحادثة المسؤول لتحديد الاشتراك المناسب لحالتك.</p>
+                    </div>
+                </div>
+
+                <div id="step-2" class="step bg-white rounded-2xl shadow-xl p-6 hidden">
+                    <div class="bg-blue-50 rounded-xl p-6 border border-gray-300 mb-6">
+                        <h3 class="text-xl font-semibold text-blue-800 mb-4">👤 بيانات العميل *</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">اسم الزبون *</label>
+                                <input type="text" id="customerName" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">رقم الهاتف *</label>
+                                <input type="tel" id="phoneNumber" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="مثال: ٩٦٥٦٦٩٠٦٦٠٥" oninput="convertArabicToEnglish(this)">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">وصف حالتك الصحية *</label>
+                                <textarea id="healthCondition" required rows="2" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="اكتب حالتك الصحية هنا..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-green-50 rounded-xl p-6 border border-gray-300">
+                        <h3 class="text-xl font-semibold text-green-800 mb-4">🏠 العنوان *</h3>
+                        <div class="flex gap-4 mb-4">
+                            <button type="button" onclick="selectAddressType('house')" id="houseBtn" class="flex-1 py-3 px-6 border-2 border-gray-300 rounded-lg font-medium transition-all duration-200 hover:bg-gray-100">🏠 بيت</button>
+                            <button type="button" onclick="selectAddressType('apartment')" id="apartmentBtn" class="flex-1 py-3 px-6 border-2 border-gray-300 rounded-lg font-medium transition-all duration-200 hover:bg-gray-100">🏢 شقة</button>
+                        </div>
+                        <div id="addressFields" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="text-sm text-gray-600 md:col-span-2">يرجى اختيار نوع السكن أولاً</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="step-3" class="step bg-white rounded-2xl shadow-xl p-6 hidden">
+                    <div id="subscriptionDetails" class="bg-orange-50 rounded-xl p-6 border border-gray-300">
+                        <h3 class="text-xl font-semibold text-orange-800 mb-4">⏰ تفاصيل الاشتراك *</h3>
+                        
+                        <div class="period-options-container">
+                            </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">تاريخ بدء الاشتراك *</label>
+                                <input type="date" id="startDate" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" onchange="calculateEndDate()">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">وقت التوصيل *</label>
+                                <select id="deliveryTime" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent">
+                                    <option value="">اختر وقت التوصيل</option>
+                                    <option value="9-12">من ٩ص الى ١٢ظ</option>
+                                    <option value="12-15">من ١٢ظ الى ٣م</option>
+                                    <option value="15-18">من ٣م الى ٦م</option>
+                                    <option value="18-21">من ٦م الى ٩م</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-3">الأيام المستبعدة من التوصيل</label>
+                            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2" id="weekDays">
+                                </div>
+                        </div>
+
+                        <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">سعر التوصيل (د.ك)</label>
+                                <input type="number" id="deliveryPrice" step="0.1" min="0" value="0" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" onchange="updateTotalPrice()">
+                                <div id="freeDeliveryNote" class="text-sm text-green-600 mt-1 hidden">✅ التوصيل مجاني</div>
+                            </div>
+                            <div class="bg-gray-100 rounded-lg p-4">
+                                <div class="text-sm text-gray-600 mb-2">ملخص الأسعار:</div>
+                                <div class="space-y-1">
+                                    <div class="flex justify-between"><span>سعر الاشتراك:</span><span id="subscriptionPriceDisplay">0 د.ك</span></div>
+                                    <div class="flex justify-between"><span>سعر التوصيل:</span><span id="deliveryPriceDisplay">0 د.ك</span></div>
+                                    <div class="flex justify-between font-bold border-t pt-1"><span>الإجمالي:</span><span id="totalPriceDisplay">0 د.ك</span></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 p-4 bg-blue-100 rounded-lg" id="datesSummary" style="display: none;">
+                            </div>
+                        
+                        <div class="mt-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">ملاحظات إضافية على الاشتراك (اختياري)</label>
+                            <textarea id="customNotes" rows="2" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" placeholder="اكتب ملاحظاتك على الاشتراك هنا"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="step-4" class="step bg-white rounded-2xl shadow-xl p-6 hidden">
+                    <div class="bg-red-50 rounded-xl p-6 border border-gray-300 mb-6">
+                        <h3 class="text-xl font-semibold text-red-800 mb-4">📜 الشروط والأحكام *</h3>
+                        <div class="space-y-3 text-sm">
+                            <div class="flex items-start">
+                                <span class="text-red-600 mr-2">•</span>
+                                <span>المبلغ المدفوع لا يسترد.</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="text-red-600 mr-2">•</span>
+                                <span>إذا تم إلغاء الاشتراك لأي سبب كان من طرف العميل يتم حساب المبلغ المتبقي من الاشتراك ويصبح كوبون مشتريات للعميل يمكنه الشراء به من مخبز التين والزيتون أو مطعم التين الطبيعي في أي وقت.</span>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" id="agreeTerms" class="ml-2 w-4 h-4 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500" onchange="checkStepCompletion()">
+                                <span class="text-sm font-medium">أوافق على الشروط والأحكام المذكورة أعلاه</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 rounded-xl p-6 border border-gray-300">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">✍️ التوقيع *</h3>
+                        <p class="text-gray-600 mb-4">يرجى التوقيع في المربع أدناه لإرسال بيانات اشتراكك:</p>
+                        
+                        <div class="mb-4 border-2 border-dashed border-gray-300 rounded-lg bg-white">
+                            <canvas id="signaturePad" class="signature-pad w-full block" width="600" height="200" style="width: 100%; height: 200px;"></canvas>
+                        </div>
+                        
+                        <div id="signatureStatus" class="text-sm text-gray-500 mt-2 text-center">
+                            يرجى التوقيع والموافقة على الشروط لتفعيل زر الإرسال
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="imageModal" class="modal">
+        <div class="relative" onclick="event.stopPropagation()">
+            <img id="modalImage" src="" alt="صورة الاشتراك" class="rounded-lg shadow-2xl max-w-[90vw] max-h-[90vh] object-contain">
+            <button type="button" onclick="closeModal('imageModal')" class="close-button absolute top-4 right-4 rounded-full w-10 h-10 flex items-center justify-center text-xl transition-all">✕</button>
+        </div>
+    </div>
+
+    <div id="stepper-controls" class="flex gap-4">
+        <button type="button" onclick="prevStep()" id="prevBtn" class="flex-1 py-3 px-6 border-2 border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 hover:border-gray-400 transition-all duration-200" disabled>
+            ⬅️ السابق
+        </button>
+        <button type="button" onclick="nextStep()" id="nextBtn" class="flex-1 py-3 px-6 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg font-medium hover:from-blue-600 hover:to-blue-700 transition-all duration-300 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+            التالي ➡️
+        </button>
+        <button type="button" onclick="submitFormToWhatsapp()" id="whatsappBtn" class="flex-1 py-3 px-6 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg font-medium hover:from-green-600 hover:to-green-700 transition-all duration-300 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed hidden">
+            إرسال الطلب عبر واتساب 💬
+        </button>
+    </div>
+
+
+    <script>
+        // *** قائمة الاشتراكات - مع إضافة خيار "لا أعلم" ***
+        const subscriptionTypes = [
+            { id: 0, name: "لا أعلم ما هو الاشتراك المناسب لحالتي", prices: {}, image: null, isHelp: true }, // الخيار الجديد
+            { id: 1, name: "اشتراك إنقاص الوزن النباتي", prices: { week: 87.5, twoWeeks: 120, month: 240 }, image: "a1.jpg" },
+            { id: 2, name: "اشتراك إنقاص الوزن", prices: { week: 93.5, twoWeeks: 130, month: 250 }, image: "a2.jpg" },
+            { id: 3, name: "اشتراك خاص لرفع المناعة", prices: { week: 95, twoWeeks: 145, month: 280 }, image: "a3.jpg" },
+            { id: 4, name: "اشتراك نظام الكيتو", prices: { week: 95, twoWeeks: 140, month: 280 }, image: "a4.jpg" },
+            { id: 5, name: "اشتراك خالي من الجلوتين", prices: { week: 93.5, twoWeeks: 130, month: 260 }, image: "a5.jpg" },
+            { id: 6, name: "اشتراك خالي من الجلوتين ومنتجات الألبان", prices: { week: 91.5, twoWeeks: 128.5, month: 255 }, image: "a6.jpg" },
+            { id: 7, name: "اشتراك التخلص من الالتهابات في الجسم بالصيام المتقطع", prices: { tenDays: 120, twentyDays: 200, thirtyDays: 290 }, image: "a7.jpg", note: "مع اشتراك التلقرام الذي قيمته ٥٠ دينار مجاناً لاشتراك الشهر فقط" },
+            { id: 8, name: "اشتراك التخلص من الإلتهابات بدون صيام", prices: { tenDays: 130, twentyDays: 210, thirtyDays: 300 }, image: "a8.jpg", note: "مع اشتراك التلقرام الذي قيمته ٥٠ دينار مجاناً لاشتراك الشهر فقط" },
+            { id: 9, name: "اشتراك رمضان", prices: { week: 90, twoWeeks: 140, month: 240 }, image: "a9.jpg" },
+            { id: 10, name: "اشتراك رمضان النباتي", prices: { week: 80, twoWeeks: 130, month: 230 }, image: "a10.jpg" },
+            { id: 11, name: "اشتراك رفع نسب امتصاص الفيتامينت، والمعادن (يصلح للنساء الحامل)", prices: { week: 93.5, twoWeeks: 130, month: 250 }, image: "a11.jpg" },
+            { id: 12, name: "اشتراك خاص للنساء المرضعات", prices: { week: 93.5, twoWeeks: 130, month: 260 }, image: "a12.jpg" },
+            { id: 13, name: "اشتراك ضد أنواع الحساسيات الشائعة", prices: { week: 96.5, twoWeeks: 133.5, month: 260 }, image: "a13.jpg" },
+            { id: 14, name: "اشتراك خاص للرياضيين", prices: { tenDays: 120, twentyDays: 180, thirtyDays: 230 }, image: "a14.jpg" },
+            { id: 15, name: "اسلوب الحياة الصحية (غير مخصص لخسارة الوزن)", prices: { tenDays: 120, twentyDays: 180, thirtyDays: 230 }, image: "a15.jpg" },
+            { id: 16, name: "اشتراك الأخصائية ريم العنزي، محسوب السعرات", prices: { tenDays: 150, twentyDays: 200, thirtyDays: 230 }, image: "a16.jpg" },
+            { id: 17, name: "اشتراك ريوق المستشفى", prices: { week: 50, twoWeeks: 80, month: 120 }, image: "a17.jpg" }
+        ];
+
+        // *** المتغيرات العامة للحالة ***
+        let currentStep = 1;
+        let totalSteps = 4; // الخطوات: 1. الاشتراك، 2. البيانات/العنوان، 3. التفاصيل، 4. التوقيع
+        let selectedSubscription = null;
+        let selectedPeriod = null;
+        let selectedPrice = 0;
+        let addressType = null;
+        let excludedDays = [];
+        let signaturePad = null;
+        let isSigned = false;
+
+        // ------------------------------------------------------------------
+        // *** الدوال المساعدة ***
+        // ------------------------------------------------------------------
+
+        // [3] تحديث السعر الإجمالي
+        function updateTotalPrice() {
+            const deliveryPriceInput = document.getElementById('deliveryPrice');
+            // تأكد من وجود العنصر وقيمته
+            const deliveryPrice = parseFloat(deliveryPriceInput ? deliveryPriceInput.value : 0) || 0;
+            const totalPrice = selectedPrice + deliveryPrice;
+            
+            const subPriceDisplay = document.getElementById('subscriptionPriceDisplay');
+            const delPriceDisplay = document.getElementById('deliveryPriceDisplay');
+            const totalDisplay = document.getElementById('totalPriceDisplay');
+
+            if (subPriceDisplay) subPriceDisplay.textContent = selectedPrice.toFixed(1) + ' د.ك';
+            if (delPriceDisplay) delPriceDisplay.textContent = deliveryPrice.toFixed(1) + ' د.ك';
+            if (totalDisplay) totalDisplay.textContent = totalPrice.toFixed(1) + ' د.ك';
+            
+            const freeDeliveryNote = document.getElementById('freeDeliveryNote');
+            if (freeDeliveryNote) {
+                if (deliveryPrice === 0) {
+                    freeDeliveryNote.classList.remove('hidden');
+                } else {
+                    freeDeliveryNote.classList.add('hidden');
+                }
+            }
+            checkStepCompletion();
+        }
+
+        // [2] عرض الصورة
+        function showImage(imageSrc) {
+            const modalImage = document.getElementById('modalImage');
+            if (modalImage) modalImage.src = imageSrc;
+            openModal('imageModal');
+        }
+        
+        // [1] تهيئة أيام الأسبوع 
+        function initializeWeekDays(excluded = [5]) { // تعيين الجمعة كافتراضي مستبعد
+            const weekDays = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+            const container = document.getElementById('weekDays');
+            if (!container) return; 
+
+            container.innerHTML = '';
+            excludedDays = excluded;
+            
+            weekDays.forEach((day, index) => {
+                const isExcluded = excluded.includes(index);
+                const div = document.createElement('div');
+                div.className = `day-checkbox flex items-center p-2 border border-gray-300 rounded-lg cursor-pointer ${isExcluded ? 'border-red-300 bg-red-50' : ''}`;
+                div.onclick = () => toggleDay(index, div);
+                div.innerHTML = `
+                    <input type="checkbox" id="day${index}" ${!isExcluded ? 'checked' : ''} class="mr-2 no-print">
+                    <label for="day${index}" class="text-sm cursor-pointer">${day}</label>
+                `;
+                container.appendChild(div);
+            });
+            // إضافة مستمعي الأحداث للتحقق من الاكتمال بعد التهيئة
+            document.getElementById('weekDays').querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                 checkbox.addEventListener('change', checkStepCompletion);
+            });
+        }
+        
+        // تبديل اليوم (دالة مساعدة لـ initializeWeekDays)
+        function toggleDay(dayIndex, element) {
+            const checkbox = element.querySelector('input');
+            const isChecked = checkbox.checked; 
+            
+            const indexInArray = excludedDays.indexOf(dayIndex);
+            
+            if (isChecked) { 
+                if (indexInArray !== -1) {
+                    excludedDays.splice(indexInArray, 1);
+                }
+                element.classList.remove('border-red-300', 'bg-red-50');
+            } else { 
+                if (indexInArray === -1) {
+                    excludedDays.push(dayIndex);
+                }
+                element.classList.add('border-red-300', 'bg-red-50');
+            }
+            
+            checkbox.checked = !isChecked;
+            calculateEndDate();
+        }
+        
+        // حساب تاريخ الانتهاء (دالة مساعدة لـ toggleDay)
+        function calculateEndDate() {
+            const startDateInput = document.getElementById('startDate');
+            if (!startDateInput || !startDateInput.value || !selectedPeriod) return;
+
+            const startDate = new Date(startDateInput.value);
+            const endDate = getEndDate(startDate, selectedPeriod, excludedDays);
+            
+            const summary = document.getElementById('datesSummary');
+            if (!summary) return;
+
+            summary.style.display = 'block';
+            
+            const daysOfWeek = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+            const excludedDaysNames = excludedDays.map(dayIndex => daysOfWeek[dayIndex]).join(', ') || 'لا توجد';
+
+            summary.innerHTML = `
+                <div class="font-semibold text-blue-800 mb-2">📅 ملخص التواريخ:</div>
+                <div class="space-y-1 text-sm">
+                    <div><strong>تاريخ البدء:</strong> ${startDate.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', calendar: 'gregory' })}</div>
+                    ${endDate ? `<div><strong>تاريخ آخر توصيل:</strong> ${endDate.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', calendar: 'gregory' })}</div>` : ''}
+                    <div><strong>عدد أيام التوصيل:</strong> ${getDuration(selectedPeriod)} يوم</div>
+                    <div><strong>الأيام المستبعدة:</strong> ${excludedDaysNames}</div>
+                </div>
+            `;
+            checkStepCompletion();
+        }
+
+        // ------------------------------------------------------------------
+        // *** نهاية الدوال المضافة والمصححة ***
+        // ------------------------------------------------------------------
+
+
+        // *** باقي الدوال المساعدة - مأخوذة من الملفات الأصلية ***
+        function convertArabicToEnglish(input) {
+            const arabicNumbers = '٠١٢٣٤٥٦٧٨٩';
+            const englishNumbers = '0123456789';
+            let value = input.value;
+            for (let i = 0; i < arabicNumbers.length; i++) {
+                value = value.replace(new RegExp(arabicNumbers[i], 'g'), englishNumbers[i]);
+            }
+            input.value = value;
+        }
+
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('show');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('show');
+        }
+
+        function getPeriodText(period) {
+            const periods = {
+                'week': 'أسبوع (٧ أيام توصيل)', 'twoWeeks': 'أسبوعين (١٤ يوم توصيل)', 'fourWeeks': '٤ أسابيع (٢٨ يوم توصيل)',
+                'month': 'شهر (٢٨ يوم توصيل)', 'tenDays': '١٠ أيام توصيل', 'twentyDays': '٢٠ يوم توصيل',
+                'thirtyDays': '٣٠ يوم توصيل', 'custom': 'مخصص'
+            };
+            return periods[period] || period;
+        }
+
+        function getDuration(period) {
+            switch (period) {
+                case 'week': return 7;
+                case 'twoWeeks': return 14;
+                case 'month': return 28;
+                case 'fourWeeks': return 28;
+                case 'tenDays': return 10;
+                case 'twentyDays': return 20;
+                case 'thirtyDays': return 30;
+                default: return 0;
+            }
+        }
+
+        function getEndDate(startDate, period, excludedDays) {
+             if (!startDate || !period) return null;
+            
+            const start = new Date(startDate);
+            let duration = getDuration(period);
+            if (duration === 0) return null;
+            
+            let finalDate = new Date(start);
+            let actualDeliveryDays = 0;
+
+            // تحديد يوم البداية كأول يوم توصيل
+            while (excludedDays.includes(finalDate.getDay())) {
+                 finalDate.setDate(finalDate.getDate() + 1);
+            }
+            actualDeliveryDays = 1;
+
+            while (actualDeliveryDays < duration) {
+                finalDate.setDate(finalDate.getDate() + 1);
+                if (!excludedDays.includes(finalDate.getDay())) {
+                    actualDeliveryDays++;
+                }
+            }
+            
+            return finalDate;
+        }
+
+        function formatDeliveryTimeRange(timeRange) {
+            const [start, end] = timeRange.split('-');
+            let startHour = parseInt(start);
+            let endHour = parseInt(end);
+
+            let startPeriod = startHour < 12 ? 'صباحاً' : (startHour === 24 || startHour === 0 ? 'صباحاً' : (startHour === 12 ? 'ظهراً' : 'مساءً'));
+            let endPeriod = endHour < 12 ? 'صباحاً' : (endHour === 12 ? 'ظهراً' : 'مساءً');
+
+            let start12 = startHour % 12 || 12;
+            let end12 = endHour % 12 || 12;
+            
+            const toArabicNumerals = (num) => num.toString().replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+            
+            return `من ${toArabicNumerals(start12)} ${startPeriod} إلى ${toArabicNumerals(end12)} ${endPeriod}`;
+        }
+
+        // *** دوال النموذج التدريجي ***
+
+        // عرض الخطوة الحالية وتحديث الأزرار
+        function showStep(step) {
+            document.querySelectorAll('.step').forEach(div => div.classList.add('hidden'));
+            document.getElementById(`step-${step}`).classList.remove('hidden');
+            currentStep = step;
+
+            const stepTitles = [
+                'الخطوة 1 من 4: اختيار الاشتراك',
+                'الخطوة 2 من 4: بيانات العميل والعنوان',
+                'الخطوة 3 من 4: تفاصيل الاشتراك',
+                'الخطوة 4 من 4: الاعتماد والتوقيع'
+            ];
+            document.getElementById('stepTitle').textContent = stepTitles[step - 1];
+            
+            // تحديث حالة الأزرار
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            const whatsappBtn = document.getElementById('whatsappBtn');
+            
+            prevBtn.disabled = (step === 1);
+            
+            // منطق زر التالي/الإرسال
+            if (selectedSubscription && selectedSubscription.isHelp) {
+                 // إذا اختار "لا أعلم"، ننتقل مباشرة للإرسال من الخطوة الثانية
+                if (step === 2) {
+                    nextBtn.classList.add('hidden');
+                    whatsappBtn.classList.remove('hidden');
+                    whatsappBtn.textContent = 'إرسال لطلب المساعدة 💬';
+                } else {
+                    nextBtn.classList.remove('hidden');
+                    whatsappBtn.classList.add('hidden');
+                }
+            } else {
+                // الوضع العادي (اشتراك محدد)
+                whatsappBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+
+                if (step < totalSteps) {
+                    nextBtn.textContent = 'التالي ➡️';
+                } else { // الخطوة الأخيرة (step-4)
+                    nextBtn.classList.add('hidden');
+                    whatsappBtn.classList.remove('hidden');
+                    whatsappBtn.textContent = '✅ اعتماد وإرسال الاشتراك';
+                }
+            }
+
+            // تفعيل/إلغاء تفعيل زر التالي
+            checkStepCompletion(step);
+
+            // تهيئة منطقة التوقيع عند الوصول لصفحتها
+            if (step === totalSteps) {
+                initSignaturePad();
+                // إعادة رسم الكانفاس لتجنب مشاكل الحجم بعد إظهاره
+                if (signaturePad) signaturePad.on();
+            }
+        }
+        
+        // التحقق من اكتمال الخطوة الحالية
+        function checkStepCompletion(step = currentStep) {
+            const nextBtn = document.getElementById('nextBtn');
+            const whatsappBtn = document.getElementById('whatsappBtn');
+            let isValid = false;
+
+            switch(step) {
+                case 1: // اختيار الاشتراك
+                    isValid = selectedSubscription !== null;
+                    document.getElementById('helpNotes').classList.toggle('hidden', !selectedSubscription || !selectedSubscription.isHelp);
+                    break;
+                case 2: // البيانات والعنوان
+                    isValid = validateCustomerAndAddress();
+                    // في حالة "لا أعلم"، يتم التحقق من الاسم والهاتف والحالة الصحية فقط
+                    if (selectedSubscription && selectedSubscription.isHelp) {
+                        isValid = !!document.getElementById('customerName').value && 
+                                  !!document.getElementById('phoneNumber').value && 
+                                  !!document.getElementById('healthCondition').value;
+                    }
+                    break;
+                case 3: // تفاصيل الاشتراك
+                    isValid = validateSubscriptionDetails();
+                    break;
+                case 4: // التوقيع
+                    isValid = isSigned && document.getElementById('agreeTerms').checked;
+                    whatsappBtn.disabled = !isValid;
+                    break;
+                default:
+                    isValid = true;
+            }
+            
+            // إذا كنا في الخطوة الأخيرة، نتحكم في زر الإرسال مباشرة
+            if (step === totalSteps) {
+                 whatsappBtn.disabled = !isValid;
+            } else if (step === 2 && selectedSubscription?.isHelp) {
+                 whatsappBtn.disabled = !isValid;
+            } else {
+                nextBtn.disabled = !isValid;
+            }
+            
+            return isValid;
+        }
+
+        // دالة التنقل للأمام
+        function nextStep() {
+            if (!checkStepCompletion(currentStep)) return;
+            
+            if (selectedSubscription && selectedSubscription.isHelp && currentStep === 1) {
+                // إذا اختار "لا أعلم، ننتقل مباشرة إلى الخطوة 2 (البيانات)
+                showStep(2);
+                return;
+            } else if (selectedSubscription && selectedSubscription.isHelp && currentStep === 2) {
+                // إذا كان في الخطوة 2 واختار "لا أعلم"، يتم الإرسال
+                submitFormToWhatsapp();
+                return;
+            }
+
+            if (currentStep < totalSteps) {
+                 // تخطي خطوة التفاصيل (step-3) إذا كان الاشتراك "مخصص"
+                if (currentStep === 2 && selectedSubscription.isCustom) {
+                    showStep(currentStep + 2); // ننتقل لـ step 4
+                } else {
+                    showStep(currentStep + 1);
+                }
+            }
+        }
+        
+        // دالة التنقل للخلف
+        function prevStep() {
+            if (currentStep > 1) {
+                 // تخطي خطوة التفاصيل (step-3) إذا كان الاشتراك "مخصص"
+                if (currentStep === 4 && selectedSubscription.isCustom) {
+                    showStep(currentStep - 2); // ننتقل لـ step 2
+                } else {
+                    showStep(currentStep - 1);
+                }
+            }
+        }
+
+        // *** تهيئة الاشتراكات (مُعدّلة لاستيعاب الخيار الجديد) ***
+        function initializeSubscriptionTypes() {
+            const container = document.getElementById('subscriptionTypes');
+            container.innerHTML = '';
+            
+            subscriptionTypes.forEach(subscription => {
+                const div = document.createElement('div');
+                
+                // تحديد كلاسات خاصة للخيار "لا أعلم"
+                const isHelpClass = subscription.isHelp ? 'bg-gray-100 border-gray-400 hover:bg-gray-200' : '';
+                
+                div.className = `subscription-card border-2 border-gray-200 rounded-xl p-4 cursor-pointer transition-all duration-200 hover:shadow-lg ${isHelpClass}`;
+                
+                div.onclick = () => selectSubscription(subscription, div);
+                
+                let pricesHtml = '';
+                const imageUrl = subscription.image ? `./${subscription.image}` : '';
+                
+                if (subscription.isHelp) {
+                     pricesHtml = '<div class="text-sm text-blue-600">سيتم التواصل مع المسؤول لتحديد المناسب</div>';
+                } else if (subscription.isCustom) {
+                    pricesHtml = '<div class="text-sm text-gray-600">سعر مخصص</div>';
+                } else {
+                    const prices = subscription.prices;
+                    const periodKeys = Object.keys(prices);
+                    pricesHtml = periodKeys.map(key => {
+                        return `${getPeriodText(key)}: ${prices[key]} د.ك`;
+                    }).join(' | ');
+                    pricesHtml = `<div class="text-sm text-gray-600">${pricesHtml}</div>`;
+                }
+                
+                div.innerHTML = `
+                    <div class="flex items-start gap-4">
+                        <div class="flex-1">
+                            <h4 class="font-semibold text-gray-800 mb-2">${subscription.name}</h4>
+                            ${pricesHtml}
+                            ${subscription.note ? `<div class="text-xs text-blue-600 mt-1">${subscription.note}</div>` : ''}
+                        </div>
+                        ${imageUrl ? `<img src="${imageUrl}" alt="صورة الاشتراك" class="subscription-image w-16 h-16 object-cover rounded-lg" onclick="event.stopPropagation(); showImage('${imageUrl}')">` : ''}
+                    </div>
+                `;
+                
+                container.appendChild(div);
+            });
+        }
+
+        // اختيار الاشتراك (مُعدّلة)
+        function selectSubscription(subscription, element) {
+            selectedSubscription = subscription;
+            selectedPeriod = null;
+            selectedPrice = 0;
+
+            document.querySelectorAll('.subscription-card').forEach(card => {
+                card.classList.remove('border-purple-500', 'bg-purple-50', 'shadow-lg');
+            });
+            element.classList.add('border-purple-500', 'bg-purple-50', 'shadow-lg');
+            
+            if (!subscription.isHelp) {
+                showPeriodOptions(subscription);
+            }
+            updateTotalPrice();
+            document.getElementById('datesSummary').style.display = 'none';
+            checkStepCompletion();
+        }
+
+        // عرض خيارات الفترة
+        function showPeriodOptions(subscription) {
+            let periodContainer = document.querySelector('.period-options-container');
+            
+            let periodOptionsHtml = '<div class="mb-4"><label class="block text-sm font-medium text-gray-700 mb-3">اختر فترة الاشتراك *</label><div class="grid grid-cols-1 md:grid-cols-3 gap-3">';
+            
+            // في حالة الاشتراك المخصص، سنستخدم حقل إدخال للسعر
+            if (subscription.isCustom) {
+                const periods = ['week', 'twoWeeks', 'fourWeeks', 'tenDays', 'twentyDays', 'thirtyDays'];
+                periodOptionsHtml += periods.map(p => `
+                    <div class="price-option border-2 border-gray-300 rounded-lg p-3 cursor-pointer text-center" onclick="selectPeriod('${p}', 0, this)">
+                        <div class="font-semibold">${getPeriodText(p)}</div>
+                        <div class="text-sm text-gray-600">سعر مخصص</div>
+                    </div>
+                `).join('');
+                periodOptionsHtml += '</div></div>';
+                
+                periodOptionsHtml += `
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">السعر المخصص (د.ك) *</label>
+                        <input type="number" id="customPrice" step="0.1" min="0" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent" onchange="updateCustomPrice(); checkStepCompletion()">
+                    </div>
+                `;
+            } else {
+                // الاشتراكات العادية
+                const prices = subscription.prices;
+                const periodKeys = Object.keys(prices);
+                periodOptionsHtml += periodKeys.map(key => `
+                    <div class="price-option border-2 border-gray-300 rounded-lg p-3 cursor-pointer text-center" onclick="selectPeriod('${key}', ${prices[key]}, this)">
+                        <div class="font-semibold">${getPeriodText(key)}</div>
+                        <div class="text-sm text-gray-600">${prices[key]} د.ك</div>
+                    </div>
+                `).join('');
+                periodOptionsHtml += '</div></div>';
+            }
+            
+            periodContainer.innerHTML = periodOptionsHtml;
+        }
+
+        // اختيار الفترة
+        function selectPeriod(period, price, element) {
+            selectedPeriod = period;
+            selectedPrice = price;
+            
+            document.querySelectorAll('.price-option').forEach(option => {
+                option.classList.remove('border-orange-500', 'bg-orange-50');
+            });
+            element.classList.add('border-orange-500', 'bg-orange-50');
+            
+            updateTotalPrice();
+            calculateEndDate();
+            checkStepCompletion();
+        }
+        
+        // تحديث السعر المخصص
+        function updateCustomPrice() {
+            const customPrice = parseFloat(document.getElementById('customPrice').value) || 0;
+            selectedPrice = customPrice;
+            updateTotalPrice();
+        }
+
+
+        // *** دوال العنوان ***
+
+        function selectAddressType(type) {
+            addressType = type;
+            const houseBtn = document.getElementById('houseBtn');
+            const apartmentBtn = document.getElementById('apartmentBtn');
+            
+            houseBtn.classList.remove('border-green-500', 'bg-green-100');
+            apartmentBtn.classList.remove('border-green-500', 'bg-green-100');
+
+            if (type === 'house') {
+                houseBtn.classList.add('border-green-500', 'bg-green-100');
+            } else {
+                apartmentBtn.classList.add('border-green-500', 'bg-green-100');
+            }
+            
+            generateAddressFields(type);
+            checkStepCompletion();
+        }
+
+        function generateAddressFields(type, data = {}) {
+            const addressFields = document.getElementById('addressFields');
+            let fieldsHtml = '';
+            
+            const requiredAttr = (key) => (key !== 'avenue' && key !== 'nearbyBuilding' ? 'required' : '');
+            
+            if (type === 'house') {
+                fieldsHtml = `
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">المنطقة *</label><input type="text" id="area" ${requiredAttr('area')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.area || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">القطعة *</label><input type="text" id="block" ${requiredAttr('block')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.block || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">الشارع *</label><input type="text" id="street" ${requiredAttr('street')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.street || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">الجادة (إن وجدت)</label><input type="text" id="avenue" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.avenue || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">رقم المنزل *</label><input type="text" id="houseNumber" ${requiredAttr('houseNumber')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.houseNumber || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">مبنى مجاور؟ (اختياري)</label><input type="text" id="nearbyBuilding" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.nearbyBuilding || ''}"></div>
+                `;
+            } else if (type === 'apartment') {
+                fieldsHtml = `
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">المنطقة *</label><input type="text" id="area" ${requiredAttr('area')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.area || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">القطعة *</label><input type="text" id="block" ${requiredAttr('block')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.block || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">الشارع *</label><input type="text" id="street" ${requiredAttr('street')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.street || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">الجادة (إن وجدت)</label><input type="text" id="avenue" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.avenue || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">رقم/اسم البناية *</label><input type="text" id="buildingName" ${requiredAttr('buildingName')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.buildingName || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">الطابق *</label><input type="text" id="floor" ${requiredAttr('floor')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.floor || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">الشقة *</label><input type="text" id="apartment" ${requiredAttr('apartment')} class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.apartment || ''}"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-2">مبنى مجاور؟ (اختياري)</label><input type="text" id="nearbyBuilding" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent" value="${data.nearbyBuilding || ''}"></div>
+                `;
+            }
+            addressFields.innerHTML = fieldsHtml;
+
+            addressFields.querySelectorAll('input').forEach(input => {
+                input.addEventListener('input', checkStepCompletion);
+            });
+        }
+
+        function getAddressData() {
+            const address = {
+                area: document.getElementById('area')?.value,
+                block: document.getElementById('block')?.value,
+                street: document.getElementById('street')?.value,
+                avenue: document.getElementById('avenue')?.value || '',
+                nearbyBuilding: document.getElementById('nearbyBuilding')?.value || ''
+            };
+            
+            if (addressType === 'house') {
+                address.houseNumber = document.getElementById('houseNumber')?.value;
+            } else if (addressType === 'apartment') {
+                address.buildingName = document.getElementById('buildingName')?.value;
+                address.floor = document.getElementById('floor')?.value;
+                address.apartment = document.getElementById('apartment')?.value;
+            }
+            
+            return address;
+        }
+
+        // دالة تحقق من بيانات العميل والعنوان
+        function validateCustomerAndAddress() {
+            const customerName = document.getElementById('customerName').value;
+            const phoneNumber = document.getElementById('phoneNumber').value;
+            const healthCondition = document.getElementById('healthCondition').value;
+            
+            if (!customerName || !phoneNumber || !healthCondition) return false;
+            if (!addressType) return false;
+            
+            const addressData = getAddressData();
+            // التحقق من الحقول الإلزامية
+            if (!addressData.area || !addressData.block || !addressData.street) return false;
+
+            if (addressType === 'house' && !addressData.houseNumber) return false;
+            if (addressType === 'apartment' && (!addressData.buildingName || !addressData.floor || !addressData.apartment)) return false;
+            
+            return true;
+        }
+        
+        // دالة تحقق من تفاصيل الاشتراك
+        function validateSubscriptionDetails() {
+            if (!selectedPeriod) return false;
+            
+            const startDate = document.getElementById('startDate').value;
+            const deliveryTime = document.getElementById('deliveryTime').value;
+            if (!startDate || !deliveryTime) return false;
+
+            if (selectedSubscription.isCustom) {
+                const customPrice = parseFloat(document.getElementById('customPrice')?.value);
+                if (isNaN(customPrice) || customPrice <= 0) return false;
+            }
+
+            return true;
+        }
+
+        // *** دوال التوقيع ***
+
+        function initSignaturePad() {
+            const canvas = document.getElementById('signaturePad');
+            if (!canvas || signaturePad) return; // تم تهيئتها مسبقاً
+
+            function resizeCanvas() {
+                const ratio = Math.max(window.devicePixelRatio || 1, 1);
+                canvas.width = canvas.offsetWidth * ratio;
+                canvas.height = canvas.offsetHeight * ratio;
+                canvas.getContext("2d").scale(ratio, ratio);
+            }
+
+            window.addEventListener("resize", resizeCanvas);
+            resizeCanvas();
+
+            signaturePad = new SignaturePad(canvas, {
+                backgroundColor: 'rgb(255, 255, 255)',
+                penColor: 'rgb(0, 0, 0)'
+            });
+
+            signaturePad.onEnd = () => {
+                if (!signaturePad.isEmpty()) {
+                    isSigned = true;
+                    canvas.classList.add('signed');
+                }
+                checkStepCompletion();
+            };
+            signaturePad.onBegin = () => {
+                 // إضافة مسح تلقائي إذا كانت هناك حاجة
+                 document.getElementById('signaturePad').classList.remove('signed');
+                 isSigned = false;
+                 checkStepCompletion();
+            };
+        }
+        
+        // *** دالة الإرسال إلى واتساب ***
+
+        async function submitFormToWhatsapp() {
+            if (selectedSubscription.isHelp) {
+                // منطق الإرسال لطلب المساعدة
+                if (!validateCustomerAndAddress()) return; // التحقق من البيانات المطلوبة للمساعدة
+
+                const customerName = document.getElementById('customerName').value;
+                const healthCondition = document.getElementById('healthCondition').value;
+                const officialPhoneNumber = '96566906605';
+                
+                const whatsappMessage = `
+*👋🏻 طلب مساعدة في اختيار الاشتراك*
+
+*السلام عليكم،*
+أريد أن أعرف ما هو الاشتراك الأنسب لحالتي:
+
+*👤 بيانات العميل:*
+- *الاسم:* ${customerName}
+- *الحالة الصحية:* ${healthCondition}
+`;
+                const whatsappUrl = `https://wa.me/${officialPhoneNumber}?text=${encodeURIComponent(whatsappMessage)}`;
+                window.open(whatsappUrl, '_blank');
+                alert('تم تجهيز رسالة طلب المساعدة! سيتم توجيهك إلى واتساب.');
+                return;
+            }
+
+            // منطق الإرسال للاشتراك الكامل
+            if (!checkStepCompletion(totalSteps)) return;
+
+            document.getElementById('loadingOverlay').style.display = 'flex';
+
+            const formData = {
+                customerName: document.getElementById('customerName').value,
+                phoneNumber: document.getElementById('phoneNumber').value,
+                healthCondition: document.getElementById('healthCondition').value,
+                addressType: addressType,
+                address: getAddressData(),
+                subscription: selectedSubscription,
+                period: selectedPeriod,
+                price: selectedPrice,
+                startDate: document.getElementById('startDate').value,
+                deliveryTime: document.getElementById('deliveryTime').value,
+                excludedDays: excludedDays,
+                deliveryPrice: parseFloat(document.getElementById('deliveryPrice').value) || 0,
+                totalPrice: selectedPrice + (parseFloat(document.getElementById('deliveryPrice').value) || 0),
+                customNotes: document.getElementById('customNotes').value
+                // لا يمكن إرسال التوقيع مباشرة عبر واتساب كنص، يجب حفظه في Firebase أو نظام آخر،
+                // لكن لتلبية الطلب بدون Firebase، سنطلب من الموظف مراجعة التوقيع في حالة حفظه لاحقاً.
+            };
+
+            const startDateObj = new Date(formData.startDate);
+            const endDateObj = getEndDate(startDateObj, formData.period, formData.excludedDays);
+            const daysOfWeek = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+            const excludedDaysNames = formData.excludedDays.map(dayIndex => daysOfWeek[dayIndex]).join(', ') || 'لا توجد';
+
+            const whatsappMessage = `
+*✅ استمارة اشتراك جديدة (كاملة)*
+
+*👤 بيانات العميل:*
+- *الاسم:* ${formData.customerName}
+- *الهاتف:* ${formData.phoneNumber}
+- *الحالة الصحية:* ${formData.healthCondition}
+
+*🏠 العنوان (${formData.addressType === 'house' ? 'بيت' : 'شقة'}):*
+- *المنطقة:* ${formData.address.area}
+- *القطعة:* ${formData.address.block}
+- *الشارع:* ${formData.address.street}
+- *الجادة:* ${formData.address.avenue || 'لا توجد'}
+${formData.addressType === 'house' ? 
+`- *رقم المنزل:* ${formData.address.houseNumber}` :
+`- *البناية:* ${formData.address.buildingName}
+- *الطابق:* ${formData.address.floor}
+- *الشقة:* ${formData.address.apartment}`
+}
+- *مبنى مجاور:* ${formData.address.nearbyBuilding || 'لا يوجد'}
+
+*📋 تفاصيل الاشتراك:*
+- *الاشتراك:* ${formData.subscription.name}
+- *المدة:* ${getPeriodText(formData.period)}
+- *تاريخ البدء:* ${startDateObj.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })}
+- *تاريخ آخر توصيل:* ${endDateObj.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })}
+- *وقت التوصيل:* ${formatDeliveryTimeRange(formData.deliveryTime)}
+- *الأيام المستبعدة:* ${excludedDaysNames}
+
+*💰 تفاصيل السعر:*
+- *سعر الاشتراك:* ${formData.price.toFixed(1)} د.ك
+- *سعر التوصيل:* ${formData.deliveryPrice.toFixed(1)} د.ك
+- *الإجمالي:* ${formData.totalPrice.toFixed(1)} د.ك
+
+${formData.customNotes ? `*📝 ملاحظات العميل:*
+${formData.customNotes}` : ''}
+
+*(العميل قام بالتوقيع والموافقة على الشروط والأحكام)*
+`;
+
+            const officialPhoneNumber = '96566906605'; // الرقم المحدد في الطلب
+            const whatsappUrl = `https://wa.me/${officialPhoneNumber}?text=${encodeURIComponent(whatsappMessage)}`;
+            
+            document.getElementById('loadingOverlay').style.display = 'none';
+            window.open(whatsappUrl, '_blank');
+            alert('تم تجهيز رسالة الاشتراك! سيتم توجيهك إلى واتساب لإرسالها للموظف.');
+            
+            // إعادة تهيئة النموذج
+            // نفضل ترك البيانات كما هي لكي يتمكن العميل من مراجعتها إذا لزم الأمر
+        }
+        
+        // *** تهيئة الصفحة عند التحميل ***
+        window.addEventListener('load', () => {
+            initializeSubscriptionTypes();
+            initializeWeekDays(); 
+            showStep(1); // البدء بالخطوة الأولى
+
+            // إضافة مستمعي الأحداث للتحقق من الاكتمال في الخطوات
+            document.getElementById('customerName').addEventListener('input', checkStepCompletion);
+            document.getElementById('phoneNumber').addEventListener('input', checkStepCompletion);
+            document.getElementById('healthCondition').addEventListener('input', checkStepCompletion);
+            document.getElementById('startDate').addEventListener('change', calculateEndDate);
+            document.getElementById('startDate').addEventListener('change', checkStepCompletion);
+            document.getElementById('deliveryTime').addEventListener('change', checkStepCompletion);
+            document.getElementById('deliveryPrice').addEventListener('input', updateTotalPrice);
+            document.getElementById('deliveryPrice').addEventListener('input', checkStepCompletion);
+        });
+    </script>
+</body>
+</html>
